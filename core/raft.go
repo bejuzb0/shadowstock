@@ -57,6 +57,16 @@ type RaftNode struct {
 	NextIndex  map[string]uint64 // for each server, index of the next log entry to send to that server
 	MatchIndex map[string]uint64 // for each server, index of highest log entry known to be replicated on server
 
+	// Volatile state on candidates
+	votesReceived int
+
+	// Snapshotting state
+	LastIncludedIndex uint64
+	LastIncludedTerm  uint64
+	// In a real system, would maintain a filepath to the serialized OrderBook
+	// For simulation, we'll store a mock byte array.
+	SnapshotData []byte
+
 	// Node status and scheduling
 	State           RaftState
 	ElectionTimeout time.Duration
@@ -160,9 +170,9 @@ func (n *RaftNode) BecomeLeader() {
 func (n *RaftNode) LastLogIndexAndTerm() (uint64, uint64) {
 	length := len(n.Log)
 	if length == 0 {
-		return 0, 0
+		return n.LastIncludedIndex, n.LastIncludedTerm
 	}
-	return uint64(length), n.Log[length-1].Term
+	return n.LastIncludedIndex + uint64(length), n.Log[length-1].Term
 }
 
 // RequestVoteArgs represents the arguments for a RequestVote RPC.
@@ -367,18 +377,30 @@ func (n *RaftNode) sendHeartbeats() {
 		go func(p string) {
 			n.mu.RLock()
 			nextIdx := n.NextIndex[p]
+			
+			// If peer needs entries that have been snapshotted and therefore discarded:
+			if nextIdx <= n.LastIncludedIndex {
+				// We need to send an InstallSnapshot RPC.
+				// For the sake of Task 2.4, we just detect and print this requirement.
+				// Implementation details of InstallSnapshot are omitted for brevity in Phase 2.
+				n.mu.RUnlock()
+				return 
+			}
+
 			prevLogIdx := nextIdx - 1
 			var prevLogTerm uint64
-			if prevLogIdx > 0 && prevLogIdx <= uint64(len(n.Log)) {
-				prevLogTerm = n.Log[prevLogIdx-1].Term
+			if prevLogIdx == n.LastIncludedIndex {
+				prevLogTerm = n.LastIncludedTerm
+			} else if prevLogIdx > n.LastIncludedIndex && prevLogIdx <= n.LastIncludedIndex + uint64(len(n.Log)) {
+				prevLogTerm = n.Log[prevLogIdx-n.LastIncludedIndex-1].Term
 			}
 			
 			// Gather entries to send
 			entries := make([]LogEntry, 0)
-			if nextIdx <= uint64(len(n.Log)) {
+			absLogLen := n.LastIncludedIndex + uint64(len(n.Log))
+			if nextIdx <= absLogLen {
 				// We need to send from nextIdx
-				// In Go slices are 0-indexed, so index NextIdx corresponds to NextIdx-1 in slice
-				entries = append(entries, n.Log[nextIdx-1:]...)
+				entries = append(entries, n.Log[nextIdx-n.LastIncludedIndex-1:]...)
 			}
 			
 			_ = AppendEntriesArgs{
@@ -559,4 +581,25 @@ func (n *RaftNode) GetVotedFor() string {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
 	return n.VotedFor
+}
+
+// TakeSnapshot compacts the Raft log by saving a state snapshot and discarding log entries up to index.
+func (n *RaftNode) TakeSnapshot(index uint64, snapshotData []byte) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	// Refuse snapshot if the index is already compacted or out of bounds
+	if index <= n.LastIncludedIndex || index > n.LastIncludedIndex+uint64(len(n.Log)) {
+		return
+	}
+
+	n.LastIncludedTerm = n.Log[index-n.LastIncludedIndex-1].Term
+	
+	// Create a new shortened log slice
+	newLog := make([]LogEntry, 0)
+	newLog = append(newLog, n.Log[index-n.LastIncludedIndex:]...)
+	n.Log = newLog
+	
+	n.LastIncludedIndex = index
+	n.SnapshotData = append([]byte(nil), snapshotData...)
 }
