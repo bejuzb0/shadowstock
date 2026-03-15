@@ -2,6 +2,7 @@ package core
 
 import (
 	"crypto/rand"
+	"log"
 	"math/big"
 	"sync"
 	"time"
@@ -233,6 +234,8 @@ func (n *RaftNode) runLoop() {
 			n.runFollower()
 		case Candidate:
 			n.runCandidate()
+			// If we just became leader as a single node, we need to loop back around
+			// to hit runLeader() rather than falling through or returning
 		case Leader:
 			n.runLeader()
 		}
@@ -252,11 +255,14 @@ func (n *RaftNode) runFollower() {
 		case <-n.quitChan:
 			return
 		case <-n.stateChangeChan:
+			log.Println("State changed, exiting follower loop")
 			return // State changed (e.g. became candidate)
 		case <-timer.C:
 			// No hearbeat received within timeout. Become candidate.
 			n.mu.Lock()
-			if time.Since(n.LastContact) >= n.ElectionTimeout {
+			timeSince := time.Since(n.LastContact)
+			if timeSince >= n.ElectionTimeout {
+				log.Printf("Election timeout reached (%v >= %v), becoming candidate", timeSince, n.ElectionTimeout)
 				n.BecomeCandidate()
 				n.mu.Unlock()
 				return
@@ -276,6 +282,22 @@ func (n *RaftNode) runCandidate() {
 
 	// Asynchronously ask for votes
 	voteChan := make(chan bool, len(n.Peers))
+	
+	// If it's a single-node cluster, we can't get any peer votes, so auto-win.
+	if len(n.Peers) == 0 {
+		n.mu.Lock()
+		log.Printf("Single node cluster, auto-electing as leader for term %d", term)
+		if n.State == Candidate && n.CurrentTerm == term {
+			// Because BecomeLeader pushes to stateChangeChan, we unlock first 
+			// to avoid immediate blocking/deadlocks depending on buffer size,
+			// but here BecomeLeader handles the channel non-blocking
+			n.BecomeLeader()
+		}
+		n.mu.Unlock()
+		// Return immediately so we don't fall into the select loop waiting for votes we'll never get
+		return
+	}
+
 	go n.startElection(term, voteChan)
 
 	n.mu.RLock()
