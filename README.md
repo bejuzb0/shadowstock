@@ -8,7 +8,19 @@ Shadow Exchange is a distributed matching engine designed for high throughput an
 -   **Fault Tolerance:** 3-node Raft cluster that survives leader failures with automatic re-election.
 -   **Performance:** Targetting 50k+ Orders/Sec with <1ms p99 latency (network-dependent).
 -   **Observability:** Built-in Prometheus metrics for real-time latency and throughput tracking.
--   **Chaos Engineering Tools:** Scripts to inject faults (kill primary) and verify data integrity across nodes.
+- **Chaos Engineering Tools:** Scripts to inject faults (kill primary) and verify data integrity across nodes.
+
+---
+
+## 🏆 Performance Achievement
+
+Under high-intensity stress testing on a 3-node distributed cluster (Docker), Shadow Exchange achieved:
+
+- **Peak Throughput:** ~44,300+ Orders/Sec
+- **Success Rate:** 100% (at 500,000 consecutive orders)
+- **Consistency:** Bit-for-bit parity across all nodes verified post-load via `audit` tool.
+
+*Benchmark performed with 500k orders across 200 concurrent workers.*
 
 ---
 

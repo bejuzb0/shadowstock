@@ -150,6 +150,7 @@ func (n *RaftNode) BecomeCandidate() {
 	n.State = Candidate
 	n.CurrentTerm++
 	n.VotedFor = n.ID
+	n.CurrentLeaderID = "" // Clear stale leader on transition
 	n.resetElectionTimeout()
 
 	// Push state change notification async
@@ -171,6 +172,7 @@ func (n *RaftNode) BecomeLeader() {
 		n.MatchIndex[peer] = 0
 	}
 
+	log.Printf("ELECTION_WON term=%d", n.CurrentTerm)
 	// Push state change notification async
 	select {
 	case n.stateChangeChan <- Leader:
@@ -325,9 +327,11 @@ func (n *RaftNode) runCandidate() {
 		select {
 		case <-n.quitChan:
 			return
-		case <-n.stateChangeChan:
-			// Stepped down to Follower (likely discovered a higher term leader)
-			return
+		case newState := <-n.stateChangeChan:
+			if newState != Candidate {
+				// Stepped down to Follower or reached Leader (handled by StartElection)
+				return
+			}
 		case voteGranted := <-voteChan:
 			if voteGranted {
 				votesReceived++

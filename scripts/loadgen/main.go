@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"math/rand"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -54,6 +55,31 @@ func worker(id int, client pb.ExchangeServiceClient, orders int, wg *sync.WaitGr
 		if err != nil {
 			atomic.AddUint64(failCount, 1)
 		} else if !resp.GetAccepted() {
+			if resp.LeaderHint != "" {
+				// Map nodeX:5005X to localhost:5005X for host-run benchmarking
+				hintAddr := resp.LeaderHint
+				if strings.Contains(hintAddr, "node1") {
+					hintAddr = "localhost:50051"
+				} else if strings.Contains(hintAddr, "node2") {
+					hintAddr = "localhost:50052"
+				} else if strings.Contains(hintAddr, "node3") {
+					hintAddr = "localhost:50053"
+				}
+
+				// Retry once on the hinted leader
+				hintConn, err := grpc.NewClient(hintAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+				if err == nil {
+					hintClient := pb.NewExchangeServiceClient(hintConn)
+					hintCtx, hintCancel := context.WithTimeout(context.Background(), 2*time.Second)
+					hintResp, hintErr := hintClient.PlaceOrder(hintCtx, req)
+					hintCancel()
+					hintConn.Close()
+					if hintErr == nil && hintResp.GetAccepted() {
+						atomic.AddUint64(successCount, 1)
+						continue
+					}
+				}
+			}
 			atomic.AddUint64(failCount, 1)
 		} else {
 			atomic.AddUint64(successCount, 1)
