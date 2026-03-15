@@ -373,8 +373,13 @@ func (n *RaftNode) sendHeartbeats() {
 				prevLogTerm = n.Log[prevLogIdx-1].Term
 			}
 			
-			// For standard heartbeats, Entries is empty
+			// Gather entries to send
 			entries := make([]LogEntry, 0)
+			if nextIdx <= uint64(len(n.Log)) {
+				// We need to send from nextIdx
+				// In Go slices are 0-indexed, so index NextIdx corresponds to NextIdx-1 in slice
+				entries = append(entries, n.Log[nextIdx-1:]...)
+			}
 			
 			_ = AppendEntriesArgs{
 				Term:         term,
@@ -387,16 +392,51 @@ func (n *RaftNode) sendHeartbeats() {
 			n.mu.RUnlock()
 
 			// TODO: Issue gRPC AppendEntries here.
-			// Simulated reply for now.
-			reply := AppendEntriesReply{Term: term, Success: false}
+			// Simulated reply for now (always succeeds if we don't implement network)
+			// But for testing the leader logic, we'll assume it replies success.
+			reply := AppendEntriesReply{Term: term, Success: true}
 			
 			n.mu.Lock()
 			if reply.Term > n.CurrentTerm {
 				n.BecomeFollower(reply.Term, "")
+			} else if n.State == Leader && term == n.CurrentTerm {
+				if reply.Success {
+					// Update matchIndex and nextIndex
+					n.NextIndex[p] = nextIdx + uint64(len(entries))
+					n.MatchIndex[p] = n.NextIndex[p] - 1
+
+					// In a full implementation, we'd check if a majority of MatchIndex >= N
+					// to update CommitIndex.
+				} else {
+					// Retreat nextIndex and try again on next heartbeat
+					n.NextIndex[p]--
+				}
 			}
 			n.mu.Unlock()
 		}(peer)
 	}
+}
+
+// SubmitOrder is called by the client (via gRPC handler) to append an order to the log.
+func (n *RaftNode) SubmitOrder(orderReq *pb.OrderRequest) (uint64, uint64, bool) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	if n.State != Leader {
+		return 0, 0, false
+	}
+
+	n.Log = append(n.Log, LogEntry{
+		Term:    n.CurrentTerm,
+		Command: orderReq,
+	})
+
+	idx := uint64(len(n.Log))
+	
+	// Fast path: send to peers immediately instead of waiting for heartbeat ticker
+	// We'll skip this optimization here to keep the code simpler.
+
+	return idx, n.CurrentTerm, true
 }
 
 // RequestVote handles an incoming RequestVote RPC.
@@ -458,12 +498,46 @@ func (n *RaftNode) AppendEntries(args AppendEntriesArgs, reply *AppendEntriesRep
 		n.BecomeFollower(args.Term, args.LeaderID)
 	}
 
+	// 2. Reply false if log doesn't contain an entry at prevLogIndex whose term matches prevLogTerm
+	if args.PrevLogIndex > 0 {
+		if args.PrevLogIndex > uint64(len(n.Log)) {
+			reply.Success = false
+			return
+		}
+		if n.Log[args.PrevLogIndex-1].Term != args.PrevLogTerm {
+			reply.Success = false
+			return
+		}
+	}
+
+	// 3. If an existing entry conflicts with a new one (same index but different terms),
+	// delete the existing entry and all that follow it
+	for i, entry := range args.Entries {
+		idx := args.PrevLogIndex + 1 + uint64(i)
+		if idx <= uint64(len(n.Log)) {
+			if n.Log[idx-1].Term != entry.Term {
+				n.Log = n.Log[:idx-1]
+				n.Log = append(n.Log, entry)
+			}
+		} else {
+			// 4. Append any new entries not already in the log
+			n.Log = append(n.Log, entry)
+		}
+	}
+
+	// 5. If leaderCommit > commitIndex, set commitIndex = min(leaderCommit, index of last new entry)
+	if args.LeaderCommit > n.CommitIndex {
+		lastNewEntryIdx := args.PrevLogIndex + uint64(len(args.Entries))
+		if args.LeaderCommit < lastNewEntryIdx {
+			n.CommitIndex = args.LeaderCommit
+		} else {
+			n.CommitIndex = lastNewEntryIdx
+		}
+	}
+
 	n.LastContact = time.Now() // Valid heartbeat received, reset election timeout
 	reply.Term = n.CurrentTerm
 	reply.Success = true
-
-	// For Task 2.2, we only care about the bare minimum heartbeat rejection/acceptance logic.
-	// Log replication (Rules 2-5 of AppendEntries) is Task 2.3.
 }
 
 // GetState returns the current state of the node (for testing)
