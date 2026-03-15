@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  node1:
+    build: .
+    container_name: shadow-node1
+    command: -id node1 -port 50051 -peers "node2:50052,node3:50053"
+    ports:
+      - "50051:50051"
+    networks:
+      - shadow-net
+    restart: on-failure
+
+  node2:
+    build: .
+    container_name: shadow-node2
+    command: -id node2 -port 50052 -peers "node1:50051,node3:50053"
+    ports:
+      - "50052:50052"
+    networks:
+      - shadow-net
+    restart: on-failure
+
+  node3:
+    build: .
+    container_name: shadow-node3
+    command: -id node3 -port 50053 -peers "node1:50051,node2:50052"
+    ports:
+      - "50053:50053"
+    networks:
+      - shadow-net
+    restart: on-failure
+
+networks:
+  shadow-net:
+    driver: bridge
