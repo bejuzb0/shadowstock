@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package shadowexchange;
+
+// Ensure this matches your Go project structure
+option go_package = "./pb";
+
+import "google/protobuf/timestamp.proto";
+
+/**
+ * ExchangeService is the primary interface for clients (Traders) 
+ * to interact with the distributed cluster.
+ */
+service ExchangeService {
+  // Submits a new order to the leader node.
+  rpc PlaceOrder(OrderRequest) returns (OrderResponse);
+
+  // Streams real-time trade executions back to the client.
+  rpc StreamTrades(TradeSubscription) returns (stream Trade);
+
+  // Provides a snapshot of the current Order Book for a symbol.
+  rpc GetOrderBook(OrderBookRequest) returns (OrderBookResponse);
+}
+
+message OrderRequest {
+  string user_id = 1;
+  string symbol = 2;
+  OrderSide side = 3;
+  OrderType type = 4;
+  double quantity = 5;
+  double price = 6; // Ignored for Market Orders
+}
+
+message OrderResponse {
+  string order_id = 1;
+  bool accepted = 2;
+  string error_message = 3;
+  // Indicates the leader's address if the client hit a follower node.
+  string leader_hint = 4;
+}
+
+message Order {
+  string order_id = 1;
+  string user_id = 2;
+  string symbol = 3;
+  OrderSide side = 4;
+  OrderType type = 5;
+  double quantity = 6;
+  double price = 7;
+  // Deterministic timestamp assigned by the Raft leader
+  google.protobuf.Timestamp created_at = 8;
+  OrderStatus status = 9;
+}
+
+message Trade {
+  string trade_id = 1;
+  string symbol = 2;
+  string buy_order_id = 3;
+  string sell_order_id = 4;
+  double quantity = 5;
+  double price = 6;
+  google.protobuf.Timestamp executed_at = 7;
+}
+
+message TradeSubscription {
+  string symbol = 1; // Leave empty for all symbols
+}
+
+message OrderBookRequest {
+  string symbol = 1;
+  int32 depth = 2; // Number of price levels to return
+}
+
+message OrderBookResponse {
+  string symbol = 1;
+  repeated PriceLevel bids = 2;
+  repeated PriceLevel asks = 3;
+  int64 sequence_number = 4; // Crucial for client-side syncing
+}
+
+message PriceLevel {
+  double price = 1;
+  double total_quantity = 2;
+  int32 order_count = 3;
+}
+
+enum OrderSide {
+  BUY = 0;
+  SELL = 1;
+}
+
+enum OrderType {
+  LIMIT = 0;
+  MARKET = 1;
+}
+
+enum OrderStatus {
+  PENDING = 0;
+  PARTIALLY_FILLED = 1;
+  FILLED = 2;
+  CANCELLED = 3;
+  REJECTED = 4;
+}
