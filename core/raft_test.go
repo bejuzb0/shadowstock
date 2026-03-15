@@ -13,9 +13,9 @@ func TestRaftElection(t *testing.T) {
 	peers2 := []string{"node1", "node3"}
 	peers3 := []string{"node1", "node2"}
 
-	n1 := core.NewRaftNode("node1", peers1)
-	n2 := core.NewRaftNode("node2", peers2)
-	n3 := core.NewRaftNode("node3", peers3)
+	n1 := core.NewRaftNode("node1", peers1, nil)
+	n2 := core.NewRaftNode("node2", peers2, nil)
+	n3 := core.NewRaftNode("node3", peers3, nil)
 
 	// Since we don't have networking yet, we test individual state machines
 	

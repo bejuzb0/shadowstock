@@ -21,7 +21,9 @@ WORKDIR /root/
 # Copy the Pre-built binary file from the previous stage
 COPY --from=builder /app/shadowserver .
 
-# Expose port (can be overridden)
+# gRPC port
 EXPOSE 50051
+# Prometheus metrics port
+EXPOSE 9090
 
 ENTRYPOINT ["./shadowserver"]

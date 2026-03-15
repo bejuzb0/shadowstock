@@ -38,10 +38,18 @@ type LogEntry struct {
 	Command *pb.OrderRequest
 }
 
+// RaftTransport sends RequestVote and AppendEntries RPCs to peers (e.g. via gRPC).
+// If nil, the node will not receive votes or replicate log (for single-node or tests).
+type RaftTransport interface {
+	RequestVote(peerAddr string, args RequestVoteArgs) (RequestVoteReply, error)
+	AppendEntries(peerAddr string, args AppendEntriesArgs) (AppendEntriesReply, error)
+}
+
 // RaftNode represents a single consensus node in the cluster
 type RaftNode struct {
-	ID    string
-	Peers []string // Addresses of other nodes
+	ID        string
+	Peers     []string // Addresses of other nodes (host:port)
+	Transport RaftTransport
 
 	// Persistent state on all servers:
 	// (Updated on stable storage before responding to RPCs)
@@ -69,10 +77,11 @@ type RaftNode struct {
 	SnapshotData []byte
 
 	// Node status and scheduling
-	State           RaftState
-	ElectionTimeout time.Duration
-	LastContact     time.Time // Last time heard from a leader
-	mu              sync.RWMutex
+	State            RaftState
+	CurrentLeaderID  string // When Follower, ID of the current leader (for LeaderHint)
+	ElectionTimeout   time.Duration
+	LastContact      time.Time // Last time heard from a leader
+	mu               sync.RWMutex
 
 	// Channels for managing state transitions
 	stateChangeChan chan RaftState
@@ -80,10 +89,12 @@ type RaftNode struct {
 }
 
 // NewRaftNode creates and initializes a new Raft node.
-func NewRaftNode(id string, peers []string) *RaftNode {
+// transport may be nil for single-node clusters or tests (no real RPCs will be sent).
+func NewRaftNode(id string, peers []string, transport RaftTransport) *RaftNode {
 	n := &RaftNode{
 		ID:              id,
 		Peers:           peers,
+		Transport:       transport,
 		State:           Follower,
 		CurrentTerm:     0,
 		VotedFor:        "",
@@ -107,12 +118,12 @@ func NewRaftNode(id string, peers []string) *RaftNode {
 
 // resetElectionTimeout randomizes the election timeout based on Raft paper recommendations (e.g. 150-300ms)
 func (n *RaftNode) resetElectionTimeout() {
-	// Base timeout of 150ms + up to 150ms of jitter
-	jitter, err := rand.Int(rand.Reader, big.NewInt(150))
+	// Base timeout of 1500ms + up to 1500ms of jitter
+	jitter, err := rand.Int(rand.Reader, big.NewInt(1500))
 	if err != nil {
 		jitter = big.NewInt(0)
 	}
-	timeoutMs := 150 + jitter.Int64()
+	timeoutMs := 1500 + jitter.Int64()
 	n.ElectionTimeout = time.Duration(timeoutMs) * time.Millisecond
 	n.LastContact = time.Now()
 }
@@ -121,10 +132,11 @@ func (n *RaftNode) resetElectionTimeout() {
 // Requires lock to be held.
 func (n *RaftNode) BecomeFollower(term uint64, leaderID string) {
 	n.State = Follower
+	n.CurrentLeaderID = leaderID
 	n.CurrentTerm = term
 	n.VotedFor = "" // Reset on term change
 	n.resetElectionTimeout()
-	
+
 	// Push state change notification async
 	select {
 	case n.stateChangeChan <- Follower:
@@ -343,7 +355,7 @@ func (n *RaftNode) runCandidate() {
 func (n *RaftNode) startElection(term uint64, voteChan chan<- bool) {
 	n.mu.RLock()
 	lastLogIdx, lastLogTerm := n.LastLogIndexAndTerm()
-	_ = RequestVoteArgs{
+	args := RequestVoteArgs{
 		Term:        term,
 		CandidateID: n.ID,
 		LastLogIdx:  lastLogIdx,
@@ -353,11 +365,18 @@ func (n *RaftNode) startElection(term uint64, voteChan chan<- bool) {
 
 	for _, peer := range n.Peers {
 		go func(p string) {
-			// TODO: Issue gRPC RequestVote here.
-			// For now, we simulate network/rpc by always voting negatively 
-			// until gRPC is implemented in Phase 3.
-			reply := RequestVoteReply{Term: term, VoteGranted: false}
-			
+			var reply RequestVoteReply
+			if n.Transport != nil {
+				var err error
+				reply, err = n.Transport.RequestVote(p, args)
+				if err != nil {
+					// Network error: do not grant vote
+					reply = RequestVoteReply{Term: term, VoteGranted: false}
+				}
+			} else {
+				reply = RequestVoteReply{Term: term, VoteGranted: false}
+			}
+
 			n.mu.Lock()
 			if reply.Term > n.CurrentTerm {
 				n.BecomeFollower(reply.Term, "")
@@ -425,7 +444,7 @@ func (n *RaftNode) sendHeartbeats() {
 				entries = append(entries, n.Log[nextIdx-n.LastIncludedIndex-1:]...)
 			}
 			
-			_ = AppendEntriesArgs{
+			aeArgs := AppendEntriesArgs{
 				Term:         term,
 				LeaderID:     n.ID,
 				PrevLogIndex: prevLogIdx,
@@ -435,11 +454,17 @@ func (n *RaftNode) sendHeartbeats() {
 			}
 			n.mu.RUnlock()
 
-			// TODO: Issue gRPC AppendEntries here.
-			// Simulated reply for now (always succeeds if we don't implement network)
-			// But for testing the leader logic, we'll assume it replies success.
-			reply := AppendEntriesReply{Term: term, Success: true}
-			
+			var reply AppendEntriesReply
+			if n.Transport != nil {
+				var err error
+				reply, err = n.Transport.AppendEntries(p, aeArgs)
+				if err != nil {
+					reply = AppendEntriesReply{Term: term, Success: false}
+				}
+			} else {
+				reply = AppendEntriesReply{Term: term, Success: true}
+			}
+
 			n.mu.Lock()
 			if reply.Term > n.CurrentTerm {
 				n.BecomeFollower(reply.Term, "")
@@ -449,8 +474,20 @@ func (n *RaftNode) sendHeartbeats() {
 					n.NextIndex[p] = nextIdx + uint64(len(entries))
 					n.MatchIndex[p] = n.NextIndex[p] - 1
 
-					// In a full implementation, we'd check if a majority of MatchIndex >= N
-					// to update CommitIndex.
+					// Advance CommitIndex: largest N such that a majority have MatchIndex >= N
+					absLogLen := n.LastIncludedIndex + uint64(len(n.Log))
+					for N := absLogLen; N > n.CommitIndex; N-- {
+						matchCount := 1 // self
+						for _, m := range n.MatchIndex {
+							if m >= N {
+								matchCount++
+							}
+						}
+						if matchCount > len(n.Peers)/2 {
+							n.CommitIndex = N
+							break
+						}
+					}
 				} else {
 					// Retreat nextIndex and try again on next heartbeat
 					n.NextIndex[p]--
@@ -589,6 +626,57 @@ func (n *RaftNode) GetState() RaftState {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
 	return n.State
+}
+
+// GetCommitIndex returns the index of highest log entry known to be committed (1-based).
+func (n *RaftNode) GetCommitIndex() uint64 {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	return n.CommitIndex
+}
+
+// GetLastApplied returns the index of highest log entry applied to state machine (1-based).
+func (n *RaftNode) GetLastApplied() uint64 {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	return n.LastApplied
+}
+
+// GetLogEntry returns the log entry at 1-based index idx (false if out of range or in snapshot).
+func (n *RaftNode) GetLogEntry(idx uint64) (LogEntry, bool) {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	if idx <= n.LastIncludedIndex || idx > n.LastIncludedIndex+uint64(len(n.Log)) {
+		return LogEntry{}, false
+	}
+	entry := n.Log[idx-1-n.LastIncludedIndex]
+	return entry, true
+}
+
+// SetLastApplied sets the index of highest log entry applied to state machine (1-based).
+func (n *RaftNode) SetLastApplied(idx uint64) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if idx > n.LastApplied {
+		n.LastApplied = idx
+	}
+}
+
+// GetLeaderAddress returns the address (host:port) of the current leader when this node is a Follower.
+// Peers are stored as "nodeId:port" (e.g. "node2:50052"); returns the peer address matching CurrentLeaderID.
+func (n *RaftNode) GetLeaderAddress() string {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	if n.State == Leader || n.CurrentLeaderID == "" {
+		return ""
+	}
+	for _, peer := range n.Peers {
+		// Peers are "host:port" where host is the node ID in docker-compose
+		if len(peer) >= len(n.CurrentLeaderID) && peer[:len(n.CurrentLeaderID)] == n.CurrentLeaderID && (len(peer) == len(n.CurrentLeaderID) || peer[len(n.CurrentLeaderID)] == ':') {
+			return peer
+		}
+	}
+	return ""
 }
 
 // GetTerm returns the current term of the node (for testing)

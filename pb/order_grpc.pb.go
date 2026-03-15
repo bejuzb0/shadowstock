@@ -19,9 +19,10 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ExchangeService_PlaceOrder_FullMethodName   = "/shadowexchange.ExchangeService/PlaceOrder"
-	ExchangeService_StreamTrades_FullMethodName = "/shadowexchange.ExchangeService/StreamTrades"
-	ExchangeService_GetOrderBook_FullMethodName = "/shadowexchange.ExchangeService/GetOrderBook"
+	ExchangeService_PlaceOrder_FullMethodName       = "/shadowexchange.ExchangeService/PlaceOrder"
+	ExchangeService_StreamTrades_FullMethodName     = "/shadowexchange.ExchangeService/StreamTrades"
+	ExchangeService_GetOrderBook_FullMethodName     = "/shadowexchange.ExchangeService/GetOrderBook"
+	ExchangeService_GetStateSnapshot_FullMethodName = "/shadowexchange.ExchangeService/GetStateSnapshot"
 )
 
 // ExchangeServiceClient is the client API for ExchangeService service.
@@ -38,6 +39,8 @@ type ExchangeServiceClient interface {
 	StreamTrades(ctx context.Context, in *TradeSubscription, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Trade], error)
 	// Provides a snapshot of the current Order Book for a symbol.
 	GetOrderBook(ctx context.Context, in *OrderBookRequest, opts ...grpc.CallOption) (*OrderBookResponse, error)
+	// Returns full TradeHistory and ActiveOrders for integrity audit (Phase 4).
+	GetStateSnapshot(ctx context.Context, in *StateSnapshotRequest, opts ...grpc.CallOption) (*StateSnapshotResponse, error)
 }
 
 type exchangeServiceClient struct {
@@ -87,6 +90,16 @@ func (c *exchangeServiceClient) GetOrderBook(ctx context.Context, in *OrderBookR
 	return out, nil
 }
 
+func (c *exchangeServiceClient) GetStateSnapshot(ctx context.Context, in *StateSnapshotRequest, opts ...grpc.CallOption) (*StateSnapshotResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StateSnapshotResponse)
+	err := c.cc.Invoke(ctx, ExchangeService_GetStateSnapshot_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ExchangeServiceServer is the server API for ExchangeService service.
 // All implementations must embed UnimplementedExchangeServiceServer
 // for forward compatibility.
@@ -101,6 +114,8 @@ type ExchangeServiceServer interface {
 	StreamTrades(*TradeSubscription, grpc.ServerStreamingServer[Trade]) error
 	// Provides a snapshot of the current Order Book for a symbol.
 	GetOrderBook(context.Context, *OrderBookRequest) (*OrderBookResponse, error)
+	// Returns full TradeHistory and ActiveOrders for integrity audit (Phase 4).
+	GetStateSnapshot(context.Context, *StateSnapshotRequest) (*StateSnapshotResponse, error)
 	mustEmbedUnimplementedExchangeServiceServer()
 }
 
@@ -119,6 +134,9 @@ func (UnimplementedExchangeServiceServer) StreamTrades(*TradeSubscription, grpc.
 }
 func (UnimplementedExchangeServiceServer) GetOrderBook(context.Context, *OrderBookRequest) (*OrderBookResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetOrderBook not implemented")
+}
+func (UnimplementedExchangeServiceServer) GetStateSnapshot(context.Context, *StateSnapshotRequest) (*StateSnapshotResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetStateSnapshot not implemented")
 }
 func (UnimplementedExchangeServiceServer) mustEmbedUnimplementedExchangeServiceServer() {}
 func (UnimplementedExchangeServiceServer) testEmbeddedByValue()                         {}
@@ -188,6 +206,24 @@ func _ExchangeService_GetOrderBook_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ExchangeService_GetStateSnapshot_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StateSnapshotRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ExchangeServiceServer).GetStateSnapshot(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ExchangeService_GetStateSnapshot_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ExchangeServiceServer).GetStateSnapshot(ctx, req.(*StateSnapshotRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ExchangeService_ServiceDesc is the grpc.ServiceDesc for ExchangeService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -203,6 +239,10 @@ var ExchangeService_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "GetOrderBook",
 			Handler:    _ExchangeService_GetOrderBook_Handler,
 		},
+		{
+			MethodName: "GetStateSnapshot",
+			Handler:    _ExchangeService_GetStateSnapshot_Handler,
+		},
 	},
 	Streams: []grpc.StreamDesc{
 		{
@@ -211,5 +251,153 @@ var ExchangeService_ServiceDesc = grpc.ServiceDesc{
 			ServerStreams: true,
 		},
 	},
+	Metadata: "order.proto",
+}
+
+const (
+	RaftService_RequestVote_FullMethodName   = "/shadowexchange.RaftService/RequestVote"
+	RaftService_AppendEntries_FullMethodName = "/shadowexchange.RaftService/AppendEntries"
+)
+
+// RaftServiceClient is the client API for RaftService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// *
+// RaftService is the internal interface used strictly for consensus communication
+// between the broker nodes (Leaders, Candidates, Followers)
+type RaftServiceClient interface {
+	RequestVote(ctx context.Context, in *RequestVoteArgs, opts ...grpc.CallOption) (*RequestVoteReply, error)
+	AppendEntries(ctx context.Context, in *AppendEntriesArgs, opts ...grpc.CallOption) (*AppendEntriesReply, error)
+}
+
+type raftServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewRaftServiceClient(cc grpc.ClientConnInterface) RaftServiceClient {
+	return &raftServiceClient{cc}
+}
+
+func (c *raftServiceClient) RequestVote(ctx context.Context, in *RequestVoteArgs, opts ...grpc.CallOption) (*RequestVoteReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RequestVoteReply)
+	err := c.cc.Invoke(ctx, RaftService_RequestVote_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *raftServiceClient) AppendEntries(ctx context.Context, in *AppendEntriesArgs, opts ...grpc.CallOption) (*AppendEntriesReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppendEntriesReply)
+	err := c.cc.Invoke(ctx, RaftService_AppendEntries_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// RaftServiceServer is the server API for RaftService service.
+// All implementations must embed UnimplementedRaftServiceServer
+// for forward compatibility.
+//
+// *
+// RaftService is the internal interface used strictly for consensus communication
+// between the broker nodes (Leaders, Candidates, Followers)
+type RaftServiceServer interface {
+	RequestVote(context.Context, *RequestVoteArgs) (*RequestVoteReply, error)
+	AppendEntries(context.Context, *AppendEntriesArgs) (*AppendEntriesReply, error)
+	mustEmbedUnimplementedRaftServiceServer()
+}
+
+// UnimplementedRaftServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedRaftServiceServer struct{}
+
+func (UnimplementedRaftServiceServer) RequestVote(context.Context, *RequestVoteArgs) (*RequestVoteReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method RequestVote not implemented")
+}
+func (UnimplementedRaftServiceServer) AppendEntries(context.Context, *AppendEntriesArgs) (*AppendEntriesReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method AppendEntries not implemented")
+}
+func (UnimplementedRaftServiceServer) mustEmbedUnimplementedRaftServiceServer() {}
+func (UnimplementedRaftServiceServer) testEmbeddedByValue()                     {}
+
+// UnsafeRaftServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to RaftServiceServer will
+// result in compilation errors.
+type UnsafeRaftServiceServer interface {
+	mustEmbedUnimplementedRaftServiceServer()
+}
+
+func RegisterRaftServiceServer(s grpc.ServiceRegistrar, srv RaftServiceServer) {
+	// If the following call panics, it indicates UnimplementedRaftServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&RaftService_ServiceDesc, srv)
+}
+
+func _RaftService_RequestVote_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RequestVoteArgs)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RaftServiceServer).RequestVote(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RaftService_RequestVote_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RaftServiceServer).RequestVote(ctx, req.(*RequestVoteArgs))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _RaftService_AppendEntries_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AppendEntriesArgs)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RaftServiceServer).AppendEntries(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RaftService_AppendEntries_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RaftServiceServer).AppendEntries(ctx, req.(*AppendEntriesArgs))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// RaftService_ServiceDesc is the grpc.ServiceDesc for RaftService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var RaftService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "shadowexchange.RaftService",
+	HandlerType: (*RaftServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "RequestVote",
+			Handler:    _RaftService_RequestVote_Handler,
+		},
+		{
+			MethodName: "AppendEntries",
+			Handler:    _RaftService_AppendEntries_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
 	Metadata: "order.proto",
 }

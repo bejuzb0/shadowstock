@@ -8,7 +8,7 @@ import (
 )
 
 func TestRaftSnapshot(t *testing.T) {
-	n := core.NewRaftNode("node1", []string{"node2"})
+	n := core.NewRaftNode("node1", []string{"node2"}, nil)
 
 	// 1. Manually append some entries
 	for i := 1; i <= 5; i++ {

@@ -747,6 +747,403 @@ func (x *PriceLevel) GetOrderCount() int32 {
 	return 0
 }
 
+type LogEntry struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Term          uint64                 `protobuf:"varint,1,opt,name=term,proto3" json:"term,omitempty"`
+	Command       *OrderRequest          `protobuf:"bytes,2,opt,name=command,proto3" json:"command,omitempty"` // In a full implementation, this could be a generic byte payload
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LogEntry) Reset() {
+	*x = LogEntry{}
+	mi := &file_order_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LogEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LogEntry) ProtoMessage() {}
+
+func (x *LogEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_order_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LogEntry.ProtoReflect.Descriptor instead.
+func (*LogEntry) Descriptor() ([]byte, []int) {
+	return file_order_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *LogEntry) GetTerm() uint64 {
+	if x != nil {
+		return x.Term
+	}
+	return 0
+}
+
+func (x *LogEntry) GetCommand() *OrderRequest {
+	if x != nil {
+		return x.Command
+	}
+	return nil
+}
+
+type RequestVoteArgs struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Term          uint64                 `protobuf:"varint,1,opt,name=term,proto3" json:"term,omitempty"`
+	CandidateId   string                 `protobuf:"bytes,2,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
+	LastLogIdx    uint64                 `protobuf:"varint,3,opt,name=last_log_idx,json=lastLogIdx,proto3" json:"last_log_idx,omitempty"`
+	LastLogTerm   uint64                 `protobuf:"varint,4,opt,name=last_log_term,json=lastLogTerm,proto3" json:"last_log_term,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequestVoteArgs) Reset() {
+	*x = RequestVoteArgs{}
+	mi := &file_order_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestVoteArgs) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestVoteArgs) ProtoMessage() {}
+
+func (x *RequestVoteArgs) ProtoReflect() protoreflect.Message {
+	mi := &file_order_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestVoteArgs.ProtoReflect.Descriptor instead.
+func (*RequestVoteArgs) Descriptor() ([]byte, []int) {
+	return file_order_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *RequestVoteArgs) GetTerm() uint64 {
+	if x != nil {
+		return x.Term
+	}
+	return 0
+}
+
+func (x *RequestVoteArgs) GetCandidateId() string {
+	if x != nil {
+		return x.CandidateId
+	}
+	return ""
+}
+
+func (x *RequestVoteArgs) GetLastLogIdx() uint64 {
+	if x != nil {
+		return x.LastLogIdx
+	}
+	return 0
+}
+
+func (x *RequestVoteArgs) GetLastLogTerm() uint64 {
+	if x != nil {
+		return x.LastLogTerm
+	}
+	return 0
+}
+
+type RequestVoteReply struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Term          uint64                 `protobuf:"varint,1,opt,name=term,proto3" json:"term,omitempty"`
+	VoteGranted   bool                   `protobuf:"varint,2,opt,name=vote_granted,json=voteGranted,proto3" json:"vote_granted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequestVoteReply) Reset() {
+	*x = RequestVoteReply{}
+	mi := &file_order_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestVoteReply) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestVoteReply) ProtoMessage() {}
+
+func (x *RequestVoteReply) ProtoReflect() protoreflect.Message {
+	mi := &file_order_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestVoteReply.ProtoReflect.Descriptor instead.
+func (*RequestVoteReply) Descriptor() ([]byte, []int) {
+	return file_order_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *RequestVoteReply) GetTerm() uint64 {
+	if x != nil {
+		return x.Term
+	}
+	return 0
+}
+
+func (x *RequestVoteReply) GetVoteGranted() bool {
+	if x != nil {
+		return x.VoteGranted
+	}
+	return false
+}
+
+type AppendEntriesArgs struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Term          uint64                 `protobuf:"varint,1,opt,name=term,proto3" json:"term,omitempty"`
+	LeaderId      string                 `protobuf:"bytes,2,opt,name=leader_id,json=leaderId,proto3" json:"leader_id,omitempty"`
+	PrevLogIndex  uint64                 `protobuf:"varint,3,opt,name=prev_log_index,json=prevLogIndex,proto3" json:"prev_log_index,omitempty"`
+	PrevLogTerm   uint64                 `protobuf:"varint,4,opt,name=prev_log_term,json=prevLogTerm,proto3" json:"prev_log_term,omitempty"`
+	Entries       []*LogEntry            `protobuf:"bytes,5,rep,name=entries,proto3" json:"entries,omitempty"`
+	LeaderCommit  uint64                 `protobuf:"varint,6,opt,name=leader_commit,json=leaderCommit,proto3" json:"leader_commit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AppendEntriesArgs) Reset() {
+	*x = AppendEntriesArgs{}
+	mi := &file_order_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AppendEntriesArgs) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AppendEntriesArgs) ProtoMessage() {}
+
+func (x *AppendEntriesArgs) ProtoReflect() protoreflect.Message {
+	mi := &file_order_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AppendEntriesArgs.ProtoReflect.Descriptor instead.
+func (*AppendEntriesArgs) Descriptor() ([]byte, []int) {
+	return file_order_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *AppendEntriesArgs) GetTerm() uint64 {
+	if x != nil {
+		return x.Term
+	}
+	return 0
+}
+
+func (x *AppendEntriesArgs) GetLeaderId() string {
+	if x != nil {
+		return x.LeaderId
+	}
+	return ""
+}
+
+func (x *AppendEntriesArgs) GetPrevLogIndex() uint64 {
+	if x != nil {
+		return x.PrevLogIndex
+	}
+	return 0
+}
+
+func (x *AppendEntriesArgs) GetPrevLogTerm() uint64 {
+	if x != nil {
+		return x.PrevLogTerm
+	}
+	return 0
+}
+
+func (x *AppendEntriesArgs) GetEntries() []*LogEntry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
+func (x *AppendEntriesArgs) GetLeaderCommit() uint64 {
+	if x != nil {
+		return x.LeaderCommit
+	}
+	return 0
+}
+
+type AppendEntriesReply struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Term          uint64                 `protobuf:"varint,1,opt,name=term,proto3" json:"term,omitempty"`
+	Success       bool                   `protobuf:"varint,2,opt,name=success,proto3" json:"success,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AppendEntriesReply) Reset() {
+	*x = AppendEntriesReply{}
+	mi := &file_order_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AppendEntriesReply) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AppendEntriesReply) ProtoMessage() {}
+
+func (x *AppendEntriesReply) ProtoReflect() protoreflect.Message {
+	mi := &file_order_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AppendEntriesReply.ProtoReflect.Descriptor instead.
+func (*AppendEntriesReply) Descriptor() ([]byte, []int) {
+	return file_order_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *AppendEntriesReply) GetTerm() uint64 {
+	if x != nil {
+		return x.Term
+	}
+	return 0
+}
+
+func (x *AppendEntriesReply) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
+}
+
+// Integrity audit (Phase 4): bit-for-bit comparison across nodes
+type StateSnapshotRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StateSnapshotRequest) Reset() {
+	*x = StateSnapshotRequest{}
+	mi := &file_order_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StateSnapshotRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StateSnapshotRequest) ProtoMessage() {}
+
+func (x *StateSnapshotRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_order_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StateSnapshotRequest.ProtoReflect.Descriptor instead.
+func (*StateSnapshotRequest) Descriptor() ([]byte, []int) {
+	return file_order_proto_rawDescGZIP(), []int{13}
+}
+
+type StateSnapshotResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TradeHistory  []*Trade               `protobuf:"bytes,1,rep,name=trade_history,json=tradeHistory,proto3" json:"trade_history,omitempty"`
+	ActiveOrders  []*Order               `protobuf:"bytes,2,rep,name=active_orders,json=activeOrders,proto3" json:"active_orders,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StateSnapshotResponse) Reset() {
+	*x = StateSnapshotResponse{}
+	mi := &file_order_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StateSnapshotResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StateSnapshotResponse) ProtoMessage() {}
+
+func (x *StateSnapshotResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_order_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StateSnapshotResponse.ProtoReflect.Descriptor instead.
+func (*StateSnapshotResponse) Descriptor() ([]byte, []int) {
+	return file_order_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *StateSnapshotResponse) GetTradeHistory() []*Trade {
+	if x != nil {
+		return x.TradeHistory
+	}
+	return nil
+}
+
+func (x *StateSnapshotResponse) GetActiveOrders() []*Order {
+	if x != nil {
+		return x.ActiveOrders
+	}
+	return nil
+}
+
 var File_order_proto protoreflect.FileDescriptor
 
 const file_order_proto_rawDesc = "" +
@@ -801,7 +1198,33 @@ const file_order_proto_rawDesc = "" +
 	"\x05price\x18\x01 \x01(\x01R\x05price\x12%\n" +
 	"\x0etotal_quantity\x18\x02 \x01(\x01R\rtotalQuantity\x12\x1f\n" +
 	"\vorder_count\x18\x03 \x01(\x05R\n" +
-	"orderCount*\x1e\n" +
+	"orderCount\"V\n" +
+	"\bLogEntry\x12\x12\n" +
+	"\x04term\x18\x01 \x01(\x04R\x04term\x126\n" +
+	"\acommand\x18\x02 \x01(\v2\x1c.shadowexchange.OrderRequestR\acommand\"\x8e\x01\n" +
+	"\x0fRequestVoteArgs\x12\x12\n" +
+	"\x04term\x18\x01 \x01(\x04R\x04term\x12!\n" +
+	"\fcandidate_id\x18\x02 \x01(\tR\vcandidateId\x12 \n" +
+	"\flast_log_idx\x18\x03 \x01(\x04R\n" +
+	"lastLogIdx\x12\"\n" +
+	"\rlast_log_term\x18\x04 \x01(\x04R\vlastLogTerm\"I\n" +
+	"\x10RequestVoteReply\x12\x12\n" +
+	"\x04term\x18\x01 \x01(\x04R\x04term\x12!\n" +
+	"\fvote_granted\x18\x02 \x01(\bR\vvoteGranted\"\xe7\x01\n" +
+	"\x11AppendEntriesArgs\x12\x12\n" +
+	"\x04term\x18\x01 \x01(\x04R\x04term\x12\x1b\n" +
+	"\tleader_id\x18\x02 \x01(\tR\bleaderId\x12$\n" +
+	"\x0eprev_log_index\x18\x03 \x01(\x04R\fprevLogIndex\x12\"\n" +
+	"\rprev_log_term\x18\x04 \x01(\x04R\vprevLogTerm\x122\n" +
+	"\aentries\x18\x05 \x03(\v2\x18.shadowexchange.LogEntryR\aentries\x12#\n" +
+	"\rleader_commit\x18\x06 \x01(\x04R\fleaderCommit\"B\n" +
+	"\x12AppendEntriesReply\x12\x12\n" +
+	"\x04term\x18\x01 \x01(\x04R\x04term\x12\x18\n" +
+	"\asuccess\x18\x02 \x01(\bR\asuccess\"\x16\n" +
+	"\x14StateSnapshotRequest\"\x8f\x01\n" +
+	"\x15StateSnapshotResponse\x12:\n" +
+	"\rtrade_history\x18\x01 \x03(\v2\x15.shadowexchange.TradeR\ftradeHistory\x12:\n" +
+	"\ractive_orders\x18\x02 \x03(\v2\x15.shadowexchange.OrderR\factiveOrders*\x1e\n" +
 	"\tOrderSide\x12\a\n" +
 	"\x03BUY\x10\x00\x12\b\n" +
 	"\x04SELL\x10\x01*\"\n" +
@@ -815,12 +1238,16 @@ const file_order_proto_rawDesc = "" +
 	"\n" +
 	"\x06FILLED\x10\x02\x12\r\n" +
 	"\tCANCELLED\x10\x03\x12\f\n" +
-	"\bREJECTED\x10\x042\xfd\x01\n" +
+	"\bREJECTED\x10\x042\xde\x02\n" +
 	"\x0fExchangeService\x12I\n" +
 	"\n" +
 	"PlaceOrder\x12\x1c.shadowexchange.OrderRequest\x1a\x1d.shadowexchange.OrderResponse\x12J\n" +
 	"\fStreamTrades\x12!.shadowexchange.TradeSubscription\x1a\x15.shadowexchange.Trade0\x01\x12S\n" +
-	"\fGetOrderBook\x12 .shadowexchange.OrderBookRequest\x1a!.shadowexchange.OrderBookResponseB\x06Z\x04./pbb\x06proto3"
+	"\fGetOrderBook\x12 .shadowexchange.OrderBookRequest\x1a!.shadowexchange.OrderBookResponse\x12_\n" +
+	"\x10GetStateSnapshot\x12$.shadowexchange.StateSnapshotRequest\x1a%.shadowexchange.StateSnapshotResponse2\xb7\x01\n" +
+	"\vRaftService\x12P\n" +
+	"\vRequestVote\x12\x1f.shadowexchange.RequestVoteArgs\x1a .shadowexchange.RequestVoteReply\x12V\n" +
+	"\rAppendEntries\x12!.shadowexchange.AppendEntriesArgs\x1a\".shadowexchange.AppendEntriesReplyB\x06Z\x04./pbb\x06proto3"
 
 var (
 	file_order_proto_rawDescOnce sync.Once
@@ -835,7 +1262,7 @@ func file_order_proto_rawDescGZIP() []byte {
 }
 
 var file_order_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_order_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_order_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_order_proto_goTypes = []any{
 	(OrderSide)(0),                // 0: shadowexchange.OrderSide
 	(OrderType)(0),                // 1: shadowexchange.OrderType
@@ -848,29 +1275,46 @@ var file_order_proto_goTypes = []any{
 	(*OrderBookRequest)(nil),      // 8: shadowexchange.OrderBookRequest
 	(*OrderBookResponse)(nil),     // 9: shadowexchange.OrderBookResponse
 	(*PriceLevel)(nil),            // 10: shadowexchange.PriceLevel
-	(*timestamppb.Timestamp)(nil), // 11: google.protobuf.Timestamp
+	(*LogEntry)(nil),              // 11: shadowexchange.LogEntry
+	(*RequestVoteArgs)(nil),       // 12: shadowexchange.RequestVoteArgs
+	(*RequestVoteReply)(nil),      // 13: shadowexchange.RequestVoteReply
+	(*AppendEntriesArgs)(nil),     // 14: shadowexchange.AppendEntriesArgs
+	(*AppendEntriesReply)(nil),    // 15: shadowexchange.AppendEntriesReply
+	(*StateSnapshotRequest)(nil),  // 16: shadowexchange.StateSnapshotRequest
+	(*StateSnapshotResponse)(nil), // 17: shadowexchange.StateSnapshotResponse
+	(*timestamppb.Timestamp)(nil), // 18: google.protobuf.Timestamp
 }
 var file_order_proto_depIdxs = []int32{
 	0,  // 0: shadowexchange.OrderRequest.side:type_name -> shadowexchange.OrderSide
 	1,  // 1: shadowexchange.OrderRequest.type:type_name -> shadowexchange.OrderType
 	0,  // 2: shadowexchange.Order.side:type_name -> shadowexchange.OrderSide
 	1,  // 3: shadowexchange.Order.type:type_name -> shadowexchange.OrderType
-	11, // 4: shadowexchange.Order.created_at:type_name -> google.protobuf.Timestamp
+	18, // 4: shadowexchange.Order.created_at:type_name -> google.protobuf.Timestamp
 	2,  // 5: shadowexchange.Order.status:type_name -> shadowexchange.OrderStatus
-	11, // 6: shadowexchange.Trade.executed_at:type_name -> google.protobuf.Timestamp
+	18, // 6: shadowexchange.Trade.executed_at:type_name -> google.protobuf.Timestamp
 	10, // 7: shadowexchange.OrderBookResponse.bids:type_name -> shadowexchange.PriceLevel
 	10, // 8: shadowexchange.OrderBookResponse.asks:type_name -> shadowexchange.PriceLevel
-	3,  // 9: shadowexchange.ExchangeService.PlaceOrder:input_type -> shadowexchange.OrderRequest
-	7,  // 10: shadowexchange.ExchangeService.StreamTrades:input_type -> shadowexchange.TradeSubscription
-	8,  // 11: shadowexchange.ExchangeService.GetOrderBook:input_type -> shadowexchange.OrderBookRequest
-	4,  // 12: shadowexchange.ExchangeService.PlaceOrder:output_type -> shadowexchange.OrderResponse
-	6,  // 13: shadowexchange.ExchangeService.StreamTrades:output_type -> shadowexchange.Trade
-	9,  // 14: shadowexchange.ExchangeService.GetOrderBook:output_type -> shadowexchange.OrderBookResponse
-	12, // [12:15] is the sub-list for method output_type
-	9,  // [9:12] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	3,  // 9: shadowexchange.LogEntry.command:type_name -> shadowexchange.OrderRequest
+	11, // 10: shadowexchange.AppendEntriesArgs.entries:type_name -> shadowexchange.LogEntry
+	6,  // 11: shadowexchange.StateSnapshotResponse.trade_history:type_name -> shadowexchange.Trade
+	5,  // 12: shadowexchange.StateSnapshotResponse.active_orders:type_name -> shadowexchange.Order
+	3,  // 13: shadowexchange.ExchangeService.PlaceOrder:input_type -> shadowexchange.OrderRequest
+	7,  // 14: shadowexchange.ExchangeService.StreamTrades:input_type -> shadowexchange.TradeSubscription
+	8,  // 15: shadowexchange.ExchangeService.GetOrderBook:input_type -> shadowexchange.OrderBookRequest
+	16, // 16: shadowexchange.ExchangeService.GetStateSnapshot:input_type -> shadowexchange.StateSnapshotRequest
+	12, // 17: shadowexchange.RaftService.RequestVote:input_type -> shadowexchange.RequestVoteArgs
+	14, // 18: shadowexchange.RaftService.AppendEntries:input_type -> shadowexchange.AppendEntriesArgs
+	4,  // 19: shadowexchange.ExchangeService.PlaceOrder:output_type -> shadowexchange.OrderResponse
+	6,  // 20: shadowexchange.ExchangeService.StreamTrades:output_type -> shadowexchange.Trade
+	9,  // 21: shadowexchange.ExchangeService.GetOrderBook:output_type -> shadowexchange.OrderBookResponse
+	17, // 22: shadowexchange.ExchangeService.GetStateSnapshot:output_type -> shadowexchange.StateSnapshotResponse
+	13, // 23: shadowexchange.RaftService.RequestVote:output_type -> shadowexchange.RequestVoteReply
+	15, // 24: shadowexchange.RaftService.AppendEntries:output_type -> shadowexchange.AppendEntriesReply
+	19, // [19:25] is the sub-list for method output_type
+	13, // [13:19] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_order_proto_init() }
@@ -884,9 +1328,9 @@ func file_order_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_order_proto_rawDesc), len(file_order_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   8,
+			NumMessages:   15,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_order_proto_goTypes,
 		DependencyIndexes: file_order_proto_depIdxs,

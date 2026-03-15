@@ -20,6 +20,18 @@ service ExchangeService {
 
   // Provides a snapshot of the current Order Book for a symbol.
   rpc GetOrderBook(OrderBookRequest) returns (OrderBookResponse);
+
+  // Returns full TradeHistory and ActiveOrders for integrity audit (Phase 4).
+  rpc GetStateSnapshot(StateSnapshotRequest) returns (StateSnapshotResponse);
+}
+
+/**
+ * RaftService is the internal interface used strictly for consensus communication
+ * between the broker nodes (Leaders, Candidates, Followers)
+ */
+service RaftService {
+  rpc RequestVote(RequestVoteArgs) returns (RequestVoteReply);
+  rpc AppendEntries(AppendEntriesArgs) returns (AppendEntriesReply);
 }
 
 message OrderRequest {
@@ -100,4 +112,45 @@ enum OrderStatus {
   FILLED = 2;
   CANCELLED = 3;
   REJECTED = 4;
+}
+
+// Raft Internal Messages
+
+message LogEntry {
+  uint64 term = 1;
+  OrderRequest command = 2; // In a full implementation, this could be a generic byte payload
+}
+
+message RequestVoteArgs {
+  uint64 term = 1;
+  string candidate_id = 2;
+  uint64 last_log_idx = 3;
+  uint64 last_log_term = 4;
+}
+
+message RequestVoteReply {
+  uint64 term = 1;
+  bool vote_granted = 2;
+}
+
+message AppendEntriesArgs {
+  uint64 term = 1;
+  string leader_id = 2;
+  uint64 prev_log_index = 3;
+  uint64 prev_log_term = 4;
+  repeated LogEntry entries = 5;
+  uint64 leader_commit = 6;
+}
+
+message AppendEntriesReply {
+  uint64 term = 1;
+  bool success = 2;
+}
+
+// Integrity audit (Phase 4): bit-for-bit comparison across nodes
+message StateSnapshotRequest {}
+
+message StateSnapshotResponse {
+  repeated Trade trade_history = 1;
+  repeated Order active_orders = 2;
 }
